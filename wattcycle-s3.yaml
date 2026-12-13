@@ -1,0 +1,482 @@
+substitutions:
+  name: wattcycle-esp32
+  friendly_name: Wattcycle ESP32
+
+# Victron BLE Empfang
+bluetooth_proxy:
+  active: false
+    
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: false
+
+  devices:
+    - id: wattcycle_12c8
+      name: "Akku oben"
+      relation: via
+
+    - id: wattcycle_6bc6
+      name: "Akku unten"
+      relation: via
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: ESP32S3
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+    
+wifi:
+  networks:
+    - ssid: !secret wifi_ssid_hof
+      password: !secret wifi_password
+      id: Fritbox
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+      id: Repeater
+#  output_power: 8.5dB
+#  power_save_mode: NONE
+#  fast_connect: true
+  min_auth_mode: WPA2
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+logger:
+  level: INFO
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+ble_client:
+  - mac_address: C0:D6:3C:58:12:C8
+    id: wattcycle_upper
+    auto_connect: true
+    on_disconnect:
+      then:
+        - lambda: |-
+            ESP_LOGW("WATTCYCLE", "Verbindung zu xdzn_001_12c8 getrennt!");
+
+  - mac_address: C0:D6:3C:56:6B:C6
+    id: wattcycle_lower
+    auto_connect: true
+    on_disconnect:
+      then:
+        - lambda: |-
+            ESP_LOGW("WATTCYCLE", "Verbindung zu xdzn_001_6bc6 getrennt!");
+
+wattcycle_ble:
+  - id: wattcycle_upper_protocol
+    ble_client_id: wattcycle_upper
+    name: xdzn_001_12c8
+    update_interval: 30s
+    initial_delay: 0s
+
+    voltage:
+      name: "Spannung"
+      device_id: wattcycle_12c8
+    current:
+      name: "Strom"
+      device_id: wattcycle_12c8
+    power:
+      name: "Leistung"
+      id: power_oben
+      device_id: wattcycle_12c8
+    battery_level:
+      id: soc_oben
+      name: "Ladezustand"
+      device_id: wattcycle_12c8
+    cycles:
+      name: "Ladezyklen"
+      device_id: wattcycle_12c8
+    nominal_capacity:
+      id: cap_oben
+      name: "Nominale Kapazität"
+      device_id: wattcycle_12c8
+    cycle_charge:
+      name: "Zyklusladung"
+      device_id: wattcycle_12c8
+#    battery_health:
+#      name: "Batteriegesundheit Rohwert"
+#      device_id: wattcycle_12c8
+#      disabled_by_default: true
+    cell_delta:
+      name: "Zelldifferenz"
+      device_id: wattcycle_12c8
+    problem_code:
+      name: "Problemcode"
+      device_id: wattcycle_12c8
+
+    cell_voltage_1:
+      name: "Zellspannung 1"
+      device_id: wattcycle_12c8
+    cell_voltage_2:
+      name: "Zellspannung 2"
+      device_id: wattcycle_12c8
+    cell_voltage_3:
+      name: "Zellspannung 3"
+      device_id: wattcycle_12c8
+    cell_voltage_4:
+      name: "Zellspannung 4"
+      device_id: wattcycle_12c8
+
+    temperature_1:
+      name: "Temperatur 1"
+      device_id: wattcycle_12c8
+    temperature_2:
+      name: "Temperatur 2"
+      device_id: wattcycle_12c8
+    temperature_3:
+      name: "Temperatur 3"
+      device_id: wattcycle_12c8
+    temperature_4:
+      name: "Temperatur 4"
+      device_id: wattcycle_12c8
+
+    charge_mosfet:
+      name: "Lade-MOSFET"
+      device_id: wattcycle_12c8
+    discharge_mosfet:
+      name: "Entlade-MOSFET"
+      device_id: wattcycle_12c8
+
+    problem_text:
+      name: "Status"
+      device_id: wattcycle_12c8   # (bzw. wattcycle_6bc6 beim unteren Akku)
+    
+      
+  - id: wattcycle_lower_protocol
+    ble_client_id: wattcycle_lower
+    name: xdzn_001_6bc6
+    update_interval: 30s
+    initial_delay: 10s
+
+    voltage:
+      name: "Spannung"
+      device_id: wattcycle_6bc6
+    current:
+      name: "Strom"
+      device_id: wattcycle_6bc6
+    power:
+      name: "Leistung"
+      id: power_unten
+      device_id: wattcycle_6bc6
+    battery_level:
+      id: soc_unten
+      name: "Ladezustand"
+      device_id: wattcycle_6bc6
+    cycles:
+      name: "Ladezyklen"
+      device_id: wattcycle_6bc6
+    nominal_capacity:
+      id: cap_unten
+      name: "Nominale Kapazität"
+      device_id: wattcycle_6bc6
+    cycle_charge:
+      name: "Zyklusladung"
+      device_id: wattcycle_6bc6
+#    battery_health:
+#      name: "Batteriegesundheit Rohwert"
+#      device_id: wattcycle_6bc6
+#      disabled_by_default: true
+    cell_delta:
+      name: "Zelldifferenz"
+      device_id: wattcycle_6bc6
+    problem_code:
+      name: "Problemcode"
+      device_id: wattcycle_6bc6
+
+    cell_voltage_1:
+      name: "Zellspannung 1"
+      device_id: wattcycle_6bc6
+    cell_voltage_2:
+      name: "Zellspannung 2"
+      device_id: wattcycle_6bc6
+    cell_voltage_3:
+      name: "Zellspannung 3"
+      device_id: wattcycle_6bc6
+    cell_voltage_4:
+      name: "Zellspannung 4"
+      device_id: wattcycle_6bc6
+
+    temperature_1:
+      name: "Temperatur 1"
+      device_id: wattcycle_6bc6
+    temperature_2:
+      name: "Temperatur 2"
+      device_id: wattcycle_6bc6
+    temperature_3:
+      name: "Temperatur 3"
+      device_id: wattcycle_6bc6
+    temperature_4:
+      name: "Temperatur 4"
+      device_id: wattcycle_6bc6
+
+    charge_mosfet:
+      name: "Lade-MOSFET"
+      device_id: wattcycle_6bc6
+    discharge_mosfet:
+      name: "Entlade-MOSFET"
+      device_id: wattcycle_6bc6
+
+    problem_text:
+      name: "Status"
+      device_id: wattcycle_6bc6   # (bzw. wattcycle_6bc6 beim unteren Akku)
+
+      
+debug:
+  update_interval: 10s
+
+sensor:
+  # ==========================================================
+  # GESPEICHERTE KAPAZITÄT (Wh) – EINZELN & GESAMT
+  # ==========================================================
+  - platform: template
+    id: energy_oben
+    name: "Gespeicherte Kapazität"
+    device_id: wattcycle_12c8
+    unit_of_measurement: "Wh"
+    device_class: energy_storage
+    state_class: measurement
+    icon: "mdi:battery-charging-80"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (id(cap_oben).has_state() && id(soc_oben).has_state()) {
+        return id(cap_oben).state * (id(soc_oben).state / 100.0) * 12.8;
+      }
+      return {};
+
+  - platform: template
+    id: energy_unten
+    name: "Gespeicherte Kapazität"
+    device_id: wattcycle_6bc6
+    unit_of_measurement: "Wh"
+    device_class: energy_storage
+    state_class: measurement
+    icon: "mdi:battery-charging-80"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (id(cap_unten).has_state() && id(soc_unten).has_state()) {
+        return id(cap_unten).state * (id(soc_unten).state / 100.0) * 12.8;
+      }
+      return {};
+
+  - platform: template
+    name: "Gespeicherte Kapazität Gesamt"
+    unit_of_measurement: "Wh"
+    device_class: energy_storage
+    state_class: measurement
+    icon: "mdi:battery-high"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (id(energy_oben).has_state() && id(energy_unten).has_state()) {
+        return id(energy_oben).state + id(energy_unten).state;
+      }
+      return {};
+
+  # ==========================================================
+  # HAUPTGERÄT (Wattcycle ESP32) – HA ENERGIE-DASHBOARD
+  # ==========================================================
+  - platform: template
+    id: charge_power_total
+    name: "Akku Ladeleistung"
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p1 = id(power_oben).has_state() ? id(power_oben).state : 0.0f;
+      float p2 = id(power_unten).has_state() ? id(power_unten).state : 0.0f;
+      return std::max(0.0f, p1) + std::max(0.0f, p2);
+
+  - platform: template
+    id: discharge_power_total
+    name: "Akku Entladeleistung"
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p1 = id(power_oben).has_state() ? id(power_oben).state : 0.0f;
+      float p2 = id(power_unten).has_state() ? id(power_unten).state : 0.0f;
+      return std::max(0.0f, -p1) + std::max(0.0f, -p2);
+
+  - platform: integration
+    name: "Akku Ladeenergie"
+    sensor: charge_power_total
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: integration
+    name: "Akku Entladeenergie"
+    sensor: discharge_power_total
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: template
+    name: "SOC beider Akkus"
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      if (id(soc_oben).has_state() && id(soc_unten).has_state() &&
+          id(cap_oben).has_state() && id(cap_unten).has_state()) {
+        float c1 = id(cap_oben).state;
+        float c2 = id(cap_unten).state;
+        if ((c1 + c2) > 0.0f) {
+          return ((id(soc_oben).state * c1) + (id(soc_unten).state * c2)) / (c1 + c2);
+        }
+      }
+      return {};
+
+  # ==========================================================
+  # EINZELZÄHLER PRO AKKU (Wh, total_increasing)
+  # ==========================================================
+  - platform: template
+    id: charge_power_oben
+    name: "Ladeleistung"
+    device_id: wattcycle_12c8
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p = id(power_oben).has_state() ? id(power_oben).state : 0.0f;
+      return std::max(0.0f, p);
+
+  - platform: template
+    id: discharge_power_oben
+    name: "Entladeleistung"
+    device_id: wattcycle_12c8
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p = id(power_oben).has_state() ? id(power_oben).state : 0.0f;
+      return std::max(0.0f, -p);
+
+  - platform: integration
+    name: "Akku Ladeenergie"
+    device_id: wattcycle_12c8
+    sensor: charge_power_oben
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: integration
+    name: "Akku Entladeenergie"
+    device_id: wattcycle_12c8
+    sensor: discharge_power_oben
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: template
+    id: charge_power_unten
+    name: "Ladeleistung"
+    device_id: wattcycle_6bc6
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p = id(power_unten).has_state() ? id(power_unten).state : 0.0f;
+      return std::max(0.0f, p);
+
+  - platform: template
+    id: discharge_power_unten
+    name: "Entladeleistung"
+    device_id: wattcycle_6bc6
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      float p = id(power_unten).has_state() ? id(power_unten).state : 0.0f;
+      return std::max(0.0f, -p);
+
+  - platform: integration
+    name: "Akku Ladeenergie"
+    device_id: wattcycle_6bc6
+    sensor: charge_power_unten
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: integration
+    name: "Akku Entladeenergie"
+    device_id: wattcycle_6bc6
+    sensor: discharge_power_unten
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  # ==========================================================
+  # DIAGNOSE-SENSOREN (ESP32-S3)
+  # ==========================================================
+  - platform: debug
+    loop_time:
+      name: "ESP Loop Time"
+      entity_category: diagnostic
+
+  - platform: debug
+    free:
+      name: "Heap Free"
+      entity_category: diagnostic
+    min_free:
+      name: "Heap Min Free"
+      entity_category: diagnostic
+    fragmentation:
+      name: "Heap Fragmentation"
+      entity_category: diagnostic
