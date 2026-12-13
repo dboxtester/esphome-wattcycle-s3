@@ -1,0 +1,97 @@
+substitutions:
+  name: wattcycle-esp32
+  friendly_name: Wattcycle ESP32
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: false
+
+  devices:
+    - id: wattcycle_bms
+      name: "Wattcycle Akku"
+      relation: via
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/dboxtester/esphome-wattcycle-s3
+      ref: main
+    components: [wattcycle_ble]
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: ESP32S3
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+
+logger:
+  level: INFO
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+ble_client:
+  - mac_address: "XX:XX:XX:XX:XX:XX"  # MAC-Adresse des Wattcycle-BMS eintragen
+    id: wattcycle_ble_client
+    auto_connect: true
+    on_disconnect:
+      then:
+        - lambda: |-
+            ESP_LOGW("WATTCYCLE", "Verbindung zum Wattcycle-BMS getrennt!");
+
+wattcycle_ble:
+  - id: wattcycle_protocol
+    ble_client_id: wattcycle_ble_client
+    name: wattcycle_bms
+    update_interval: 30s
+
+    voltage:
+      name: "Spannung"
+      device_id: wattcycle_bms
+    current:
+      name: "Strom"
+      device_id: wattcycle_bms
+    power:
+      id: battery_power
+      name: "Leistung"
+      device_id: wattcycle_bms
+    battery_level:
+      id: battery_soc
+      name: "Ladezustand"
+      device_id: wattcycle_bms
+    cycles:
+      name: "Ladezyklen"
+      device_id: wattcycle_bms
+    nominal_capacity:
+      id: battery_capacity
+      name: "Nominale Kapazität"
+      device_id: wattcycle_bms
+    cycle_charge:
+      name: "Zyklusladung"
+      device_id: wattcycle_bms
+    cell_delta:
+      name: "Zelldifferenz"
+      device_id: wattcycle_bms
+    problem_code:
+      name: "Problemcode"
+      device_id: wattcycle_bms
+    problem_text:
+      name: "Status"
+      device_id: wattcycle_bms
+
