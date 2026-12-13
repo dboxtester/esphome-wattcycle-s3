@@ -85,5 +85,3 @@ Eine vollständige Beispielkonfiguration für zwei Batterien inklusive Energie-D
 Das Bluetooth-LE-Protokoll (`HiLink`-Handshake sowie die Befehle `0x92`, `0x8C` und `0x8D` für Wattcycle / TDT-BMS) basiert auf den Vorarbeiten von [patman15/aiobmsble](https://github.com/patman15/aiobmsble).
 
 Lizenziert unter der **Apache-2.0-Lizenz**.
-[patman15/aiobmsble](https://github.com).
-Lizenziert unter der **Apache-2.0-Lizenz**.
