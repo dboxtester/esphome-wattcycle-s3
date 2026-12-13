@@ -94,4 +94,121 @@ wattcycle_ble:
     problem_text:
       name: "Status"
       device_id: wattcycle_bms
+    cell_voltage_1:
+      name: "Zellspannung 1"
+      device_id: wattcycle_bms
+    cell_voltage_2:
+      name: "Zellspannung 2"
+      device_id: wattcycle_bms
+    cell_voltage_3:
+      name: "Zellspannung 3"
+      device_id: wattcycle_bms
+    cell_voltage_4:
+      name: "Zellspannung 4"
+      device_id: wattcycle_bms
+    temperature_1:
+      name: "Temperatur 1"
+      device_id: wattcycle_bms
+    temperature_2:
+      name: "Temperatur 2"
+      device_id: wattcycle_bms
+    temperature_3:
+      name: "Temperatur 3"
+      device_id: wattcycle_bms
+    temperature_4:
+      name: "Temperatur 4"
+      device_id: wattcycle_bms
+    charge_mosfet:
+      name: "Lade-MOSFET"
+      device_id: wattcycle_bms
+    discharge_mosfet:
+      name: "Entlade-MOSFET"
+      device_id: wattcycle_bms
 
+debug:
+  update_interval: 10s
+
+sensor:
+  # Geschätzte aktuell gespeicherte Energie des Akkus.
+  # Berechnung: nominale Kapazität (Ah) × SOC × 12,8 V.
+  - platform: template
+    id: battery_energy
+    name: "Gespeicherte Kapazität"
+    device_id: wattcycle_bms
+    unit_of_measurement: "Wh"
+    device_class: energy_storage
+    state_class: measurement
+    icon: "mdi:battery-charging-80"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      if (id(battery_capacity).has_state() && id(battery_soc).has_state()) {
+        return id(battery_capacity).state * (id(battery_soc).state / 100.0f) * 12.8f;
+      }
+      return {};
+
+  # Positive Ladeleistung für das Home-Assistant-Energy-Dashboard.
+  - platform: template
+    id: charge_power
+    name: "Akku Ladeleistung"
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      if (!id(battery_power).has_state()) return {};
+      return std::max(0.0f, id(battery_power).state);
+
+  # Positive Entladeleistung für das Home-Assistant-Energy-Dashboard.
+  - platform: template
+    id: discharge_power
+    name: "Akku Entladeleistung"
+    unit_of_measurement: "W"
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: |-
+      if (!id(battery_power).has_state()) return {};
+      return std::max(0.0f, -id(battery_power).state);
+
+  # Aus Leistung integrierte Energiezähler für das Energy-Dashboard.
+  - platform: integration
+    name: "Akku Ladeenergie"
+    sensor: charge_power
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  - platform: integration
+    name: "Akku Entladeenergie"
+    sensor: discharge_power
+    time_unit: h
+    unit_of_measurement: "Wh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 1
+    integration_method: trapezoid
+    restore: true
+
+  # Diagnose-Sensoren des ESP32-S3.
+  - platform: debug
+    loop_time:
+      name: "ESP Loop Time"
+      entity_category: diagnostic
+
+  - platform: debug
+    free:
+      name: "Heap Free"
+      entity_category: diagnostic
+    min_free:
+      name: "Heap Min Free"
+      entity_category: diagnostic
+    fragmentation:
+      name: "Heap Fragmentation"
+      entity_category: diagnostic
