@@ -1,11 +1,7 @@
 substitutions:
   name: wattcycle-esp32
   friendly_name: Wattcycle ESP32
-
-# Victron BLE Empfang
-bluetooth_proxy:
-  active: false
-    
+  
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
