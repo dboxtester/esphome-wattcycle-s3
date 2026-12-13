@@ -18,7 +18,7 @@ Füge diesen Block in deine ESPHome-YAML ein, um die Komponente direkt von GitHu
 external_components:
   - source:
       type: git
-      url: url: https://github.com/dboxtester/esphome-wattcycle-s3
+      url: https://github.com/dboxtester/esphome-wattcycle-s3
       ref: main
     components: [ wattcycle_ble ]
 
@@ -82,7 +82,7 @@ Eine vollständige Beispielkonfiguration für zwei Batterien inklusive Energie-D
 
 ## Credits & Lizenz
 
-Das Bluetooth-LE-Protokoll (`HiLink`-Handshake sowie die Befehle `0x92`, `0x8C` und `0x8D` für Wattcycle / TDT-BMS) basiert auf den Vorarbeiten von [patman15/aiobmsble](https://github.com).
+Das Bluetooth-LE-Protokoll (`HiLink`-Handshake sowie die Befehle `0x92`, `0x8C` und `0x8D` für Wattcycle / TDT-BMS) basiert auf den Vorarbeiten von [patman15/aiobmsble](https://github.com/patman15/aiobmsble).
 
 Lizenziert unter der **Apache-2.0-Lizenz**.
 [patman15/aiobmsble](https://github.com).
