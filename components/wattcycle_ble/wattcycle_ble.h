@@ -57,6 +57,7 @@ class WattcycleBLE : public Component, public ble_client::BLEClientNode {
   void send_92_();
   void send_8c_();
   void send_8d_();
+  void set_phase_(Phase phase);
   void schedule_poll_(uint32_t delay_ms);
   void decode_();
 
