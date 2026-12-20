@@ -12,6 +12,7 @@ namespace esphome {
 namespace wattcycle_ble {
 
 static const char *const TAG = "wattcycle_ble";
+static constexpr uint32_t STEP_TIMEOUT_MS = 10000;
 
 static uint16_t read_u16(const uint8_t *data, uint16_t pos) {
   return (static_cast<uint16_t>(data[pos]) << 8) |
@@ -35,6 +36,7 @@ static const char *validate_response_frame(
     const uint8_t *data, size_t len, uint8_t expected_command
 ) {
   if (len < 11) return "Rahmen kürzer als Mindestlänge";
+  if (len > 128) return "Rahmen überschreitet den festen Empfangspuffer";
   if (data[0] != 0x7E) return "ungültiger Antwort-Header";
   if (data[1] != 0x00 && data[1] != 0x01 && data[1] != 0x04)
     return "unbekannte Protokollversion";
@@ -61,6 +63,29 @@ void WattcycleBLE::setup() {
       static_cast<unsigned long>(update_interval_ms_),
       static_cast<unsigned long>(initial_delay_ms_)
   );
+}
+
+void WattcycleBLE::set_phase_(Phase phase) {
+  phase_ = phase;
+  cancel_timeout("wattcycle_step");
+
+  if (phase == Phase::IDLE || phase == Phase::DONE) return;
+
+  set_timeout("wattcycle_step", STEP_TIMEOUT_MS, [this, phase]() {
+    if (phase_ != phase) return;
+
+    ESP_LOGW(
+        TAG,
+        "[%s] BLE-Protokollschritt nach %lu ms ohne Antwort – Verbindung wird neu gestartet",
+        device_name_.c_str(),
+        static_cast<unsigned long>(STEP_TIMEOUT_MS)
+    );
+
+    phase_ = Phase::IDLE;
+    data_8c_len_ = 0;
+    data_8d_len_ = 0;
+    parent()->disconnect();
+  });
 }
 
 void WattcycleBLE::write_(
@@ -104,7 +129,7 @@ void WattcycleBLE::send_92_() {
       0x00, 0x00, 0xB7, 0x24, 0x0D
   };
 
-  phase_ = Phase::WAIT_92_WRITE;
+  set_phase_(Phase::WAIT_92_WRITE);
   write_(command_handle_, command, sizeof(command), "Befehl 0x92");
 }
 
@@ -114,7 +139,7 @@ void WattcycleBLE::send_8c_() {
       0x00, 0x00, 0xB1, 0x44, 0x0D
   };
 
-  phase_ = Phase::WAIT_8C_WRITE;
+  set_phase_(Phase::WAIT_8C_WRITE);
   write_(command_handle_, command, sizeof(command), "Befehl 0x8C");
 }
 
@@ -124,7 +149,7 @@ void WattcycleBLE::send_8d_() {
       0x00, 0x00, 0x71, 0x15, 0x0D
   };
 
-  phase_ = Phase::WAIT_8D_WRITE;
+  set_phase_(Phase::WAIT_8D_WRITE);
   write_(command_handle_, command, sizeof(command), "Befehl 0x8D");
 }
 
@@ -475,6 +500,8 @@ void WattcycleBLE::gattc_event_handler(
             "[%s] Eine benötigte BMS-Charakteristik fehlt",
             device_name_.c_str()
         );
+        set_phase_(Phase::IDLE);
+        parent()->disconnect();
         return;
       }
 
@@ -495,7 +522,7 @@ void WattcycleBLE::gattc_event_handler(
           0x48, 0x69, 0x4C, 0x69, 0x6E, 0x6B
       };
 
-      phase_ = Phase::WAIT_HILINK_WRITE;
+      set_phase_(Phase::WAIT_HILINK_WRITE);
       write_(unlock_handle_, hilink, sizeof(hilink), "HiLink");
       break;
     }
@@ -520,7 +547,7 @@ void WattcycleBLE::gattc_event_handler(
             device_name_.c_str()
         );
 
-        phase_ = Phase::WAIT_UNLOCK_READ;
+        set_phase_(Phase::WAIT_UNLOCK_READ);
 
         esp_err_t err = esp_ble_gattc_read_char(
             parent()->get_gattc_if(),
@@ -546,7 +573,7 @@ void WattcycleBLE::gattc_event_handler(
               "[%s] Befehl 0x92 geschrieben",
               device_name_.c_str()
           );
-          phase_ = Phase::WAIT_92_REPLY;
+          set_phase_(Phase::WAIT_92_REPLY);
         }
         else if (phase_ == Phase::WAIT_8C_WRITE) {
           ESP_LOGI(
@@ -554,7 +581,7 @@ void WattcycleBLE::gattc_event_handler(
               "[%s] Befehl 0x8C geschrieben",
               device_name_.c_str()
           );
-          phase_ = Phase::WAIT_8C_REPLY;
+          set_phase_(Phase::WAIT_8C_REPLY);
         }
         else if (phase_ == Phase::WAIT_8D_WRITE) {
           ESP_LOGI(
@@ -562,7 +589,7 @@ void WattcycleBLE::gattc_event_handler(
               "[%s] Befehl 0x8D geschrieben",
               device_name_.c_str()
           );
-          phase_ = Phase::WAIT_8D_REPLY;
+          set_phase_(Phase::WAIT_8D_REPLY);
         }
       }
       break;
@@ -607,7 +634,7 @@ void WattcycleBLE::gattc_event_handler(
           device_name_.c_str()
       );
 
-      phase_ = Phase::WAIT_NOTIFY_REG;
+      set_phase_(Phase::WAIT_NOTIFY_REG);
 
       esp_err_t err = parent()->register_for_notify(notify_handle_);
 
@@ -643,7 +670,7 @@ void WattcycleBLE::gattc_event_handler(
           "[%s] FFF1 Notification registriert – warte auf CCCD",
           device_name_.c_str()
       );
-      phase_ = Phase::WAIT_CCCD_WRITE;
+      set_phase_(Phase::WAIT_CCCD_WRITE);
       break;
     }
 
@@ -721,7 +748,7 @@ void WattcycleBLE::gattc_event_handler(
           // Leave the state machine recoverable. A failed 0x92 is followed by
           // the first normal poll; failed measurement frames are retried by
           // the already scheduled next poll interval.
-          phase_ = Phase::DONE;
+          set_phase_(Phase::DONE);
           if (command == 0x92) schedule_poll_(initial_delay_ms_);
           break;
         }
@@ -734,7 +761,7 @@ void WattcycleBLE::gattc_event_handler(
             device_name_.c_str()
         );
 
-        phase_ = Phase::DONE;
+        set_phase_(Phase::DONE);
 
         ESP_LOGI(
             TAG,
@@ -793,7 +820,7 @@ void WattcycleBLE::gattc_event_handler(
             device_name_.c_str()
         );
 
-        phase_ = Phase::DONE;
+        set_phase_(Phase::DONE);
       }
 
       break;
@@ -806,7 +833,7 @@ void WattcycleBLE::gattc_event_handler(
           device_name_.c_str()
       );
 
-      phase_ = Phase::IDLE;
+      set_phase_(Phase::IDLE);
       unlock_handle_ = 0;
       notify_handle_ = 0;
       command_handle_ = 0;
