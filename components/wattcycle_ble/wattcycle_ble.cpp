@@ -3,6 +3,7 @@
 #include "esphome/core/log.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -15,6 +16,41 @@ static const char *const TAG = "wattcycle_ble";
 static uint16_t read_u16(const uint8_t *data, uint16_t pos) {
   return (static_cast<uint16_t>(data[pos]) << 8) |
          static_cast<uint16_t>(data[pos + 1]);
+}
+
+// TDT frames use CRC-16/MODBUS (poly 0xA001, init 0xFFFF),
+// transmitted high byte first immediately before the 0x0D terminator.
+static uint16_t crc16_modbus(const uint8_t *data, size_t len) {
+  uint16_t crc = 0xFFFF;
+  for (size_t i = 0; i < len; i++) {
+    crc ^= data[i];
+    for (uint8_t bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x0001) ? static_cast<uint16_t>((crc >> 1) ^ 0xA001) : crc >> 1;
+    }
+  }
+  return crc;
+}
+
+static const char *validate_response_frame(
+    const uint8_t *data, size_t len, uint8_t expected_command
+) {
+  if (len < 11) return "Rahmen kürzer als Mindestlänge";
+  if (data[0] != 0x7E) return "ungültiger Antwort-Header";
+  if (data[1] != 0x00 && data[1] != 0x01 && data[1] != 0x04)
+    return "unbekannte Protokollversion";
+  if (data[2] != 0x01 || data[3] != 0x03) return "ungültige Protokollkennung";
+  if (data[4] != 0x00) return "BMS meldet einen Fehler";
+  if (data[5] != expected_command) return "unerwarteter Antwortbefehl";
+
+  const size_t payload_len = read_u16(data, 6);
+  if (payload_len + 11 != len) return "Rahmenlänge passt nicht zum Längenfeld";
+  if (data[len - 1] != 0x0D) return "ungültiges Endbyte";
+
+  const uint16_t expected_crc = crc16_modbus(data, len - 3);
+  const uint16_t received_crc = read_u16(data, len - 3);
+  if (received_crc != expected_crc) return "CRC-16/MODBUS stimmt nicht";
+
+  return nullptr;
 }
 
 void WattcycleBLE::setup() {
@@ -661,6 +697,35 @@ void WattcycleBLE::gattc_event_handler(
       }
 
       const uint8_t command = param->notify.value[5];
+
+      // Check the complete frame before accepting or decoding any response.
+      // The current WattCycle 314 Ah captures contain complete frames in one
+      // notification; reject incomplete/fragmented data instead of parsing it.
+      const bool expected_reply =
+          (command == 0x92 && phase_ == Phase::WAIT_92_REPLY) ||
+          (command == 0x8C && phase_ == Phase::WAIT_8C_REPLY) ||
+          (command == 0x8D && phase_ == Phase::WAIT_8D_REPLY);
+      if (expected_reply) {
+        const char *validation_error = validate_response_frame(
+            param->notify.value, param->notify.value_len, command
+        );
+        if (validation_error != nullptr) {
+          ESP_LOGW(
+              TAG,
+              "[%s] Antwort 0x%02X verworfen: %s (Länge %u)",
+              device_name_.c_str(),
+              command,
+              validation_error,
+              param->notify.value_len
+          );
+          // Leave the state machine recoverable. A failed 0x92 is followed by
+          // the first normal poll; failed measurement frames are retried by
+          // the already scheduled next poll interval.
+          phase_ = Phase::DONE;
+          if (command == 0x92) schedule_poll_(initial_delay_ms_);
+          break;
+        }
+      }
 
       if (command == 0x92 && phase_ == Phase::WAIT_92_REPLY) {
         ESP_LOGI(
